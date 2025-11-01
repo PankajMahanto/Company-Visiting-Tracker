@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Visit Tracker</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Load Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 3. Load Icons (Lucide) -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide.min.js"></script>
+    <!-- 4. Add custom styles -->
+    <style>
+        /* Use Inter font family */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Modal styles */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+
+        /* Custom class for selected card */
+        .card-selected {
+            box-shadow: 0 0 0 3px theme('colors.blue.500');
+            background-color: theme('colors.blue.50');
+        }
+
+        /* Style for read-only form */
+        .form-readonly input,
+        .form-readonly textarea {
+            background-color: theme('colors.gray.100');
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* Print-specific styles */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                padding: 0;
+                margin: 0;
+                background: #fff;
+            }
+
+            main {
+                padding: 0;
+            }
+
+            .visit-card {
+                box-shadow: none;
+                border: 1px solid #e5e7eb;
+                page-break-inside: avoid;
+                margin-bottom: 1rem;
+            }
+
+            #visit-list {
+                display: block;
+            }
+
+            .print-only-header {
+                display: block !important;
+                text-align: center;
+                font-size: 24px;
+                font-weight: bold;
+                margin-bottom: 1rem;
+            }
+        }
+
+        .print-only-header {
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 text-gray-900">
+
+    <!-- Navigation Header -->
+    <nav class="bg-white shadow-md sticky top-0 z-40 no-print">
+        <div class="container mx-auto px-4 md:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Left: Title & Nav -->
+                <div class="flex items-center space-x-8">
+                    <h1 class="text-2xl font-bold text-blue-600">
+                        Visit Tracker
+                    </h1>
+                    <div class="hidden md:flex space-x-4">
+                        <button id="nav-dashboard"
+                            class="nav-btn text-blue-600 border-b-2 border-blue-600 font-medium px-1 py-2">Dashboard</button>
+                        <button id="nav-visits"
+                            class="nav-btn text-gray-500 hover:text-gray-700 font-medium px-1 py-2">All Visits</button>
+                    </div>
+                </div>
+                <!-- Right: Actions -->
+                <div class="flex items-center space-x-2">
+                    <button id="finalize-day-btn"
+                        class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-3 rounded-lg shadow-sm transition-all text-sm flex items-center gap-1">
+                        <i data-lucide="calendar-check"></i>
+                        <span class="hidden sm:inline">Finalize Day</span>
+                        <span class="sm:hidden">Finalize</span>
+                    </button>
+                    <button id="add-visit-btn"
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-3 rounded-lg shadow-md transition-all text-sm flex items-center gap-1">
+                        <i data-lucide="plus"></i>
+                        <span class="hidden sm:inline">New Visit</span>
+                        <span class="sm:hidden">Add</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Mobile Nav -->
+            <div class="md:hidden flex justify-around border-t border-gray-200">
+                <button id="nav-dashboard-mobile"
+                    class="nav-btn flex-1 text-center text-blue-600 border-b-2 border-blue-600 font-medium py-3">Dashboard</button>
+                <button id="nav-visits-mobile"
+                    class="nav-btn flex-1 text-center text-gray-500 hover:text-gray-700 font-medium py-3">All
+                    Visits</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="container mx-auto p-4 md:p-8">
+
+        <!-- Page: Dashboard (Home) -->
+        <div id="page-dashboard">
+            <!-- Stats Cards -->
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Dashboard</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <!-- Total Visits -->
+                <div class="bg-white p-6 rounded-lg shadow-lg flex items-center space-x-4">
+                    <div class="p-3 bg-blue-100 rounded-full">
+                        <i data-lucide="briefcase" class="text-blue-600"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Total Visits</p>
+                        <p id="stat-total-visits" class="text-3xl font-bold text-gray-900">0</p>
+                    </div>
+                </div>
+                <!-- New Opportunities -->
+                <div class="bg-white p-6 rounded-lg shadow-lg flex items-center space-x-4">
+                    <div class="p-3 bg-yellow-100 rounded-full">
+                        <i data-lucide="star" class="text-yellow-600"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">New Opportunities</p>
+                        <p id="stat-new-opportunities" class="text-3xl font-bold text-gray-900">0</p>
+                    </div>
+                </div>
+                <!-- Last Visit Date -->
+                <div class="bg-white p-6 rounded-lg shadow-lg flex items-center space-x-4">
+                    <div class="p-3 bg-green-100 rounded-full">
+                        <i data-lucide="calendar" class="text-green-600"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Last Visit Date</p>
+                        <p id="stat-last-visit" class="text-xl font-bold text-gray-900">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">Recent Visits</h3>
+            <div id="recent-visit-list" class="space-y-4">
+                <!-- Recent visits will be injected here -->
+            </div>
+            <button id="view-all-btn"
+                class="w-full mt-4 bg-white text-blue-600 border border-blue-600 hover:bg-blue-50 font-medium py-3 px-4 rounded-lg shadow-sm transition-all no-print">
+                View All Visits
+            </button>
+        </div>
+
+        <!-- Page: All Visits -->
+        <div id="page-visits" class="hidden">
+            <!-- Header and Controls -->
+            <header class="mb-6 flex flex-col md:flex-row justify-between items-center no-print">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4 md:mb-0">
+                    All Visits (<span id="visit-count">0</span>)
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                    <button id="toggle-select-btn"
+                        class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 font-medium py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2">
+                        <i data-lucide="list-checks"></i>
+                        <span id="toggle-select-text">Select</span>
+                    </button>
+                    <button id="export-csv-btn"
+                        class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 font-medium py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2">
+                        <i data-lucide="download"></i>
+                        Export CSV
+                    </button>
+                    <button id="print-pdf-btn"
+                        class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 font-medium py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2">
+                        <i data-lucide="printer"></i>
+                        Print
+                    </button>
+                </div>
+            </header>
+
+            <!-- Loading & Auth State -->
+            <div id="loading-state" class="text-center p-8 no-print">
+                <p class="text-lg text-gray-600">Connecting to database...</p>
+            </div>
+
+            <!-- User ID Display -->
+            <div id="user-id-display"
+                class="mb-4 p-3 bg-blue-100 text-blue-800 rounded-lg text-sm font-mono break-all hidden no-print">
+                <strong>Your User ID (for sharing/multi-player):</strong> <span id="user-id-text"></span>
+            </div>
+
+            <!-- Bulk Actions Bar -->
+            <div id="bulk-actions-bar"
+                class="hidden sticky top-16 z-30 bg-blue-100 p-3 rounded-lg shadow-md mb-4 no-print flex justify-between items-center">
+                <span id="selection-count" class="font-medium text-blue-800">0 items selected</span>
+                <div>
+                    <button id="bulk-delete-btn"
+                        class="bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-lg transition-all text-sm">Delete
+                        Selected</button>
+                    <!-- Multi-edit can be added here -->
+                </div>
+            </div>
+
+            <!-- Print Header -->
+            <div class="print-only-header">Company Visits Report</div>
+
+            <!-- Visit List Grid -->
+            <div id="visit-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Visit cards will be injected here by JavaScript -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="text-center p-12 bg-white rounded-lg shadow-sm hidden">
+                <h2 class="text-xl font-medium text-gray-700">No visits logged yet.</h2>
+                <p class="text-gray-500 mt-2">Click "Add New Visit" to get started!</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal for Add/Edit/View Visit -->
+    <div id="visit-modal"
+        class="modal fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 z-50 hidden no-print">
+        <div class="modal-content bg-white w-full max-w-2xl rounded-lg shadow-xl transform scale-95 opacity-0">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center p-5 border-b border-gray-200">
+                <h2 id="modal-title" class="text-2xl font-semibold text-gray-800">Add New Visit</h2>
+                <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600 text-3xl">&times;</button>
+            </div>
+
+            <!-- Modal Body -->
+            <form id="visit-form" class="p-6 max-h-[70vh] overflow-y-auto">
+                <input type="hidden" id="visit-id">
+
+                <!-- Section: Visit Details -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-blue-700 mb-3 border-b pb-2">Visit Details</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label for="visit-date" class="block text-sm font-medium text-gray-700 mb-1">Visit
+                                Date</label>
+                            <input type="date" id="visit-date"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required>
+                        </div>
+                        <div>
+                            <label for="company-name" class="block text-sm font-medium text-gray-700 mb-1">Company
+                                Name</label>
+                            <input type="text" id="company-name" placeholder="e.g., TechCorp Inc."
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required>
+                        </div>
+                        <div>
+                            <label for="company-location" class="block text-sm font-medium text-gray-700 mb-1">Company
+                                Location</label>
+                            <input type="text" id="company-location" placeholder="e.g., Silicon Valley"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section: Contact Person -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-blue-700 mb-3 border-b pb-2">Contact Person</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="contact-person" class="block text-sm font-medium text-gray-700 mb-1">Full
+                                Name</label>
+                            <input type="text" id="contact-person" placeholder="e.g., Dr. Jane Doe"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="contact-designation"
+                                class="block text-sm font-medium text-gray-700 mb-1">Designation</label>
+                            <input type="text" id="contact-designation" placeholder="e.g., Head of R&D"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="contact-email" class="block text-sm font-medium text-gray-700 mb-1">Email
+                                Address</label>
+                            <input type="email" id="contact-email" placeholder="e.g., jane.doe@techcorp.com"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="contact-phone" class="block text-sm font-medium text-gray-700 mb-1">Phone
+                                Number</label>
+                            <input type="tel" id="contact-phone" placeholder="e.g., +1-555-1234"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section: Meeting Details -->
+                <div>
+                    <h3 class="text-lg font-semibold text-blue-700 mb-3 border-b pb-2">Meeting Details</h3>
+                    <div class="mb-4">
+                        <label for="products-discussed" class="block text-sm font-medium text-gray-700 mb-1">Products
+                            Discussed</label>
+                        <input type="text" id="products-discussed" placeholder="e.g., Model X, Spectrum Analyzer"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label for="meeting-summary" class="block text-sm font-medium text-gray-700 mb-1">Meeting
+                            Summary</label>
+                        <textarea id="meeting-summary" rows="3" placeholder="Key takeaways, next steps..."
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                    <!-- The KEY Highlight Feature -->
+                    <div class="flex items-center bg-yellow-100 border border-yellow-300 rounded-lg p-3">
+                        <input id="new-product-opportunity" type="checkbox"
+                            class="h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                        <label for="new-product-opportunity" class="ml-3 block text-base font-medium text-yellow-900">
+                            This is a New Instrument / Product Opportunity!
+                        </label>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Modal Footer -->
+            <div id="modal-footer" class="flex justify-end p-5 border-t border-gray-200 bg-gray-50 rounded-b-lg">
+                <button id="cancel-modal-btn" type="button"
+                    class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-100 font-medium py-2 px-5 rounded-lg shadow-sm transition-all mr-3">
+                    Cancel
+                </button>
+                <button id="save-visit-btn" type="submit" form="visit-form"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-5 rounded-lg shadow-md transition-all">
+                    Save Visit
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal"
+        class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-[60] hidden no-print">
+        <div class="modal-content bg-white w-full max-w-md rounded-lg shadow-xl transform scale-95 opacity-0">
+            <div class="p-6">
+                <div class="flex items-start">
+                    <div
+                        class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                        <i data-lucide="alert-triangle" class="text-red-600"></i>
+                    </div>
+                    <div class="ml-4 text-left">
+                        <h3 class="text-lg font-medium text-gray-900">Delete Visit</h3>
+                        <div class="mt-2">
+                            <p class="text-sm text-gray-600" id="delete-modal-message">Are you sure you want to delete
+                                this visit? This action cannot be undone.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end p-4 bg-gray-50 rounded-b-lg space-x-3">
+                <button id="delete-cancel-btn" type="button"
+                    class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-100 font-medium py-2 px-5 rounded-lg shadow-sm transition-all">
+                    Cancel
+                </button>
+                <button id="delete-confirm-btn" type="button"
+                    class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-5 rounded-lg shadow-md transition-all">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Finalize Day Modal -->
+    <div id="finalize-modal"
+        class="modal fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 z-50 hidden no-print">
+        <div class="modal-content bg-white w-full max-w-3xl rounded-lg shadow-xl transform scale-95 opacity-0">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center p-5 border-b border-gray-200">
+                <h2 class="text-2xl font-semibold text-gray-800">Finalize Day's Visits</h2>
+                <button id="close-finalize-modal-btn"
+                    class="text-gray-400 hover:text-gray-600 text-3xl">&times;</button>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
+                <h3 class="text-lg font-semibold text-gray-700 mb-3">Visits from <span id="finalize-date"
+                        class="text-blue-600"></span></h3>
+                <div id="finalize-visit-list" class="space-y-3">
+                    <!-- List of visits for the day will be injected here -->
+                </div>
+                <div id="finalize-empty-state" class="text-center p-6 bg-gray-50 rounded-lg hidden">
+                    <p class="text-gray-600">No visits found for the most recent day.</p>
+                </div>
+            </div>
+            <!-- Modal Footer -->
+            <div class="flex justify-between items-center p-5 border-t border-gray-200 bg-gray-50 rounded-b-lg">
+                <div>
+                    <button id="finalize-export-csv-btn"
+                        class="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 font-medium py-2 px-4 rounded-lg shadow-sm transition-all text-sm flex items-center gap-2">
+                        <i data-lucide="download"></i> Export Day (CSV)
+                    </button>
+                </div>
+                <button id="finalize-done-btn" type="button"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-5 rounded-lg shadow-md transition-all">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Local Storage Implementation -->
+    <script>
+        // LocalStorage Data Manager
+        const LocalDB = {
+            generateId: () => Date.now().toString(36) + Math.random().toString(36).substr(2),
+
+            getVisits: () => {
+                try {
+                    return JSON.parse(localStorage.getItem('visits') || '[]');
+                } catch (e) {
+                    console.error('Error reading from localStorage:', e);
+                    return [];
+                }
+            },
+
+            saveVisits: (visits) => {
+                try {
+                    localStorage.setItem('visits', JSON.stringify(visits));
+                    return true;
+                } catch (e) {
+                    console.error('Error saving to localStorage:', e);
+                    return false;
+                }
+            }
+        };
+
+        // --- GLOBAL VARIABLES ---
+        let localVisitsCache = []; // To store data for CSV export and UI
+        let isInSelectMode = false;
+        let selectedVisitIds = new Set();
+        let currentDeleteResolver = null; // For the delete confirmation modal
+
+        // --- DOM ELEMENTS ---
+        const pageDashboard = document.getElementById('page-dashboard');
+        const pageVisits = document.getElementById('page-visits');
+        const navButtons = document.querySelectorAll('.nav-btn');
+        const viewAllBtn = document.getElementById('view-all-btn');
+        const visitList = document.getElementById('visit-list');
+        const recentVisitList = document.getElementById('recent-visit-list');
+        const emptyState = document.getElementById('empty-state');
+        const loadingState = document.getElementById('loading-state');
+        const addVisitBtn = document.getElementById('add-visit-btn');
+        const visitModal = document.getElementById('visit-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const cancelModalBtn = document.getElementById('cancel-modal-btn');
+        const modalFooter = document.getElementById('modal-footer');
+        const visitForm = document.getElementById('visit-form');
+        const saveVisitBtn = document.getElementById('save-visit-btn');
+        const exportCsvBtn = document.getElementById('export-csv-btn');
+        const printPdfBtn = document.getElementById('print-pdf-btn');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const userIdText = document.getElementById('user-id-text');
+        const visitCount = document.getElementById('visit-count');
+
+        // Dashboard Stats
+        const statTotalVisits = document.getElementById('stat-total-visits');
+        const statNewOpportunities = document.getElementById('stat-new-opportunities');
+        const statLastVisit = document.getElementById('stat-last-visit');
+
+        // Delete Modal
+        const deleteModal = document.getElementById('delete-modal');
+        const deleteModalMessage = document.getElementById('delete-modal-message');
+        const deleteConfirmBtn = document.getElementById('delete-confirm-btn');
+        const deleteCancelBtn = document.getElementById('delete-cancel-btn');
+
+        // Finalize Day Modal
+        const finalizeDayBtn = document.getElementById('finalize-day-btn');
+        const finalizeModal = document.getElementById('finalize-modal');
+        const closeFinalizeModalBtn = document.getElementById('close-finalize-modal-btn');
+        const finalizeDoneBtn = document.getElementById('finalize-done-btn');
+        const finalizeDate = document.getElementById('finalize-date');
+        const finalizeVisitList = document.getElementById('finalize-visit-list');
+        const finalizeEmptyState = document.getElementById('finalize-empty-state');
+        const finalizeExportCsvBtn = document.getElementById('finalize-export-csv-btn');
+
+        // Select Mode
+        const toggleSelectBtn = document.getElementById('toggle-select-btn');
+        const toggleSelectText = document.getElementById('toggle-select-text');
+        const bulkActionsBar = document.getElementById('bulk-actions-bar');
+        const selectionCount = document.getElementById('selection-count');
+        const bulkDeleteBtn = document.getElementById('bulk-delete-btn');
+
+        // --- FIREBASE CONFIG ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        // Default Firebase config for local development and GitHub Pages
+        const defaultConfig = {
+            apiKey: "AIzaSyAOVVHl5c__9nt9QBe_ETNj4f4IY9z0llY",
+            authDomain: "visit-tracker-demo.firebaseapp.com",
+            projectId: "visit-tracker-demo",
+            storageBucket: "visit-tracker-demo.appspot.com",
+            messagingSenderId: "612345678900",
+            appId: "1:612345678900:web:1234567890abcdef"
+        };
+
+        // Try to use provided config, fall back to default if not available
+        let firebaseConfig;
+        try {
+            firebaseConfig = typeof __firebase_config !== 'undefined' ?
+                JSON.parse(__firebase_config) : defaultConfig;
+        } catch (e) {
+            console.warn('Using default Firebase config');
+            firebaseConfig = defaultConfig;
+        }
+
+        // --- LUCIDE ICONS ---
+        // Function to initialize icons. Call this after new content is added.
+        const loadIcons = () => {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        };
+
+        // --- NAVIGATION ---
+        const showPage = (pageId) => {
+            // Hide all pages
+            pageDashboard.classList.add('hidden');
+            pageVisits.classList.add('hidden');
+
+            // Show target page
+            if (pageId === 'dashboard') {
+                pageDashboard.classList.remove('hidden');
+                updateDashboard(); // Refresh dashboard stats
+            } else if (pageId === 'visits') {
+                pageVisits.classList.remove('hidden');
+            }
+
+            // Update nav button styles
+            navButtons.forEach(btn => {
+                const isDashboardBtn = btn.id.includes('dashboard');
+                const isVisitsBtn = btn.id.includes('visits');
+
+                if ((pageId === 'dashboard' && isDashboardBtn) || (pageId === 'visits' && isVisitsBtn)) {
+                    btn.classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+                    btn.classList.remove('text-gray-500', 'hover:text-gray-700');
+                } else {
+                    btn.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                    btn.classList.add('text-gray-500', 'hover:text-gray-700');
+                }
+            });
+        };
+
+        navButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.id.includes('dashboard')) {
+                    showPage('dashboard');
+                } else if (btn.id.includes('visits')) {
+                    showPage('visits');
+                }
+            });
+        });
+        viewAllBtn.addEventListener('click', () => showPage('visits'));
+
+
+        // --- MODAL FUNCTIONS ---
+        const showModal = (mode = 'add', visitData = null) => {
+            visitForm.reset();
+            visitForm.classList.remove('form-readonly');
+            document.getElementById('visit-id').value = '';
+
+            // Set fields to editable
+            Array.from(visitForm.elements).forEach(el => el.disabled = false);
+
+            if (mode === 'edit' && visitData) {
+                // Populate form for editing
+                modalTitle.textContent = 'Edit Visit';
+                saveVisitBtn.textContent = 'Update Visit';
+                modalFooter.classList.remove('hidden');
+                document.getElementById('visit-id').value = visitData.id;
+                document.getElementById('visit-date').value = visitData.date;
+                document.getElementById('company-name').value = visitData.companyName;
+                document.getElementById('company-location').value = visitData.companyLocation;
+                document.getElementById('contact-person').value = visitData.contactPerson;
+                document.getElementById('contact-designation').value = visitData.contactDesignation;
+                document.getElementById('contact-email').value = visitData.contactEmail;
+                document.getElementById('contact-phone').value = visitData.contactPhone;
+                document.getElementById('products-discussed').value = visitData.productsDiscussed;
+                document.getElementById('meeting-summary').value = visitData.meetingSummary;
+                document.getElementById('new-product-opportunity').checked = visitData.isNewOpportunity;
+            } else if (mode === 'view' && visitData) {
+                // Populate form for viewing (read-only)
+                modalTitle.textContent = 'View Visit';
+                modalFooter.classList.add('hidden'); // Hide save/cancel buttons
+                visitForm.classList.add('form-readonly');
+                Array.from(visitForm.elements).forEach(el => el.disabled = true);
+
+                // Populate data
+                document.getElementById('visit-date').value = visitData.date;
+                document.getElementById('company-name').value = visitData.companyName;
+                document.getElementById('company-location').value = visitData.companyLocation;
+                document.getElementById('contact-person').value = visitData.contactPerson;
+                document.getElementById('contact-designation').value = visitData.contactDesignation;
+                document.getElementById('contact-email').value = visitData.contactEmail;
+                document.getElementById('contact-phone').value = visitData.contactPhone;
+                document.getElementById('products-discussed').value = visitData.productsDiscussed;
+                document.getElementById('meeting-summary').value = visitData.meetingSummary;
+                document.getElementById('new-product-opportunity').checked = visitData.isNewOpportunity;
+            } else {
+                // Configure for adding new
+                modalTitle.textContent = 'Add New Visit';
+                saveVisitBtn.textContent = 'Save Visit';
+                modalFooter.classList.remove('hidden');
+                document.getElementById('visit-date').value = new Date().toISOString().split('T')[0];
+            }
+
+            visitModal.classList.remove('hidden');
+            setTimeout(() => {
+                visitModal.classList.remove('opacity-0');
+                visitModal.querySelector('.modal-content').classList.remove('scale-95');
+                visitModal.querySelector('.modal-content').classList.add('scale-100');
+                visitModal.querySelector('.modal-content').classList.remove('opacity-0');
+            }, 10);
+        };
+
+        const hideModal = () => {
+            const content = visitModal.querySelector('.modal-content');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            content.classList.add('opacity-0');
+            visitModal.classList.add('opacity-0');
+            setTimeout(() => visitModal.classList.add('hidden'), 250);
+        };
+
+        // --- DELETE CONFIRMATION MODAL ---
+        const showDeleteConfirm = (message) => {
+            return new Promise(resolve => {
+                currentDeleteResolver = resolve; // Store the resolve function
+                deleteModalMessage.textContent = message;
+                deleteModal.classList.remove('hidden');
+                setTimeout(() => {
+                    deleteModal.classList.remove('opacity-0');
+                    deleteModal.querySelector('.modal-content').classList.remove('scale-95');
+                    deleteModal.querySelector('.modal-content').classList.add('scale-100');
+                    deleteModal.querySelector('.modal-content').classList.remove('opacity-0');
+                }, 10);
+            });
+        };
+
+        const hideDeleteConfirm = (result) => {
+            const content = deleteModal.querySelector('.modal-content');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            content.classList.add('opacity-0');
+            deleteModal.classList.add('opacity-0');
+            setTimeout(() => deleteModal.classList.add('hidden'), 250);
+
+            if (currentDeleteResolver) {
+                currentDeleteResolver(result);
+                currentDeleteResolver = null;
+            }
+        };
+
+        deleteConfirmBtn.addEventListener('click', () => hideDeleteConfirm(true));
+        deleteCancelBtn.addEventListener('click', () => hideDeleteConfirm(false));
+
+        // --- FINALIZE DAY MODAL ---
+        const showFinalizeDayModal = () => {
+            if (localVisitsCache.length === 0) {
+                finalizeDate.textContent = 'today';
+                finalizeVisitList.innerHTML = '';
+                finalizeEmptyState.classList.remove('hidden');
+                finalizeModal.classList.remove('hidden');
+                return;
+            }
+
+            // Find the most recent date
+            const lastDate = localVisitsCache[0].date; // Already sorted
+            const visitsForDay = localVisitsCache.filter(v => v.date === lastDate);
+
+            finalizeDate.textContent = new Date(lastDate + 'T00:00:00').toLocaleDateString(undefined, {
+                year: 'numeric', month: 'long', day: 'numeric'
+            });
+            finalizeVisitList.innerHTML = '';
+
+            if (visitsForDay.length === 0) {
+                finalizeEmptyState.classList.remove('hidden');
+            } else {
+                finalizeEmptyState.classList.add('hidden');
+                visitsForDay.forEach(visit => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 bg-gray-50 rounded-lg flex justify-between items-center';
+                    item.innerHTML = `
+                        <div>
+                            <p class="font-medium text-gray-800">${visit.companyName}</p>
+                            <p class="text-sm text-gray-600">${visit.contactPerson || 'No contact listed'}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="finalize-view-btn text-sm text-blue-600 hover:text-blue-800 font-medium" data-id="${visit.id}">View</button>
+                            <button class="finalize-edit-btn text-sm text-green-600 hover:text-green-800 font-medium" data-id="${visit.id}">Edit</button>
+                        </div>
+                    `;
+                    finalizeVisitList.appendChild(item);
+                });
+
+                // Add listeners for view/edit buttons
+                finalizeVisitList.querySelectorAll('.finalize-view-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const visit = localVisitsCache.find(v => v.id === btn.dataset.id);
+                        if (visit) showModal('view', visit);
+                    });
+                });
+                finalizeVisitList.querySelectorAll('.finalize-edit-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const visit = localVisitsCache.find(v => v.id === btn.dataset.id);
+                        if (visit) showModal('edit', visit);
+                    });
+                });
+            }
+
+            finalizeModal.classList.remove('hidden');
+            setTimeout(() => {
+                finalizeModal.classList.remove('opacity-0');
+                finalizeModal.querySelector('.modal-content').classList.remove('scale-95');
+                finalizeModal.querySelector('.modal-content').classList.add('scale-100');
+                finalizeModal.querySelector('.modal-content').classList.remove('opacity-0');
+            }, 10);
+        };
+
+        const hideFinalizeDayModal = () => {
+            const content = finalizeModal.querySelector('.modal-content');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            content.classList.add('opacity-0');
+            finalizeModal.classList.add('opacity-0');
+            setTimeout(() => finalizeModal.classList.add('hidden'), 250);
+        };
+
+        finalizeDayBtn.addEventListener('click', showFinalizeDayModal);
+        closeFinalizeModalBtn.addEventListener('click', hideFinalizeDayModal);
+        finalizeDoneBtn.addEventListener('click', hideFinalizeDayModal);
+
+        finalizeExportCsvBtn.addEventListener('click', () => {
+            const lastDate = localVisitsCache[0]?.date;
+            if (!lastDate) return;
+            const visitsForDay = localVisitsCache.filter(v => v.date === lastDate);
+            exportToCSV(visitsForDay, `visits-${lastDate}.csv`);
+        });
+
+        // --- DATA RENDERING ---
+        const updateDashboard = () => {
+            const totalVisits = localVisitsCache.length;
+            const newOpportunities = localVisitsCache.filter(v => v.isNewOpportunity).length;
+            const lastVisit = totalVisits > 0 ? localVisitsCache[0].date : '--';
+
+            statTotalVisits.textContent = totalVisits;
+            statNewOpportunities.textContent = newOpportunities;
+
+            if (lastVisit !== '--') {
+                statLastVisit.textContent = new Date(lastVisit + 'T00:00:00').toLocaleDateString(undefined, {
+                    year: 'numeric', month: 'short', day: 'numeric'
+                });
+            } else {
+                statLastVisit.textContent = '--';
+            }
+
+            // Render recent visits (max 3)
+            recentVisitList.innerHTML = '';
+            const recentVisits = localVisitsCache.slice(0, 3);
+            if (recentVisits.length === 0) {
+                recentVisitList.innerHTML = '<p class="text-center text-gray-500 p-4 bg-white rounded-lg shadow-sm">No recent visits.</p>';
+            }
+
+            recentVisits.forEach(visit => {
+                const item = document.createElement('div');
+                item.className = 'bg-white p-4 rounded-lg shadow-sm flex justify-between items-center';
+                item.innerHTML = `
+                    <div>
+                        <p class="font-medium text-gray-800">${visit.companyName}</p>
+                        <p class="text-sm text-gray-600">${visit.contactPerson || 'No contact'} - <span class="text-xs text-gray-500">${visit.date}</span></p>
+                    </div>
+                    ${visit.isNewOpportunity ? '<span class="text-xs font-medium bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">Opportunity</span>' : ''}
+                `;
+                recentVisitList.appendChild(item);
+            });
+
+            loadIcons();
+        };
+
+        const renderVisits = (visits) => {
+            visitList.innerHTML = ''; // Clear existing list
+            visitCount.textContent = visits.length;
+
+            if (visits.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            visits.forEach(visit => {
+                const card = document.createElement('div');
+                card.className = `visit-card bg-white rounded-lg shadow-lg overflow-hidden transition-all hover:shadow-xl ${selectedVisitIds.has(visit.id) ? 'card-selected' : ''}`;
+                card.dataset.id = visit.id; // Set ID for click listener
+
+                const opportunityBadge = visit.isNewOpportunity
+                    ? `<div class="absolute top-2 right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full shadow-md">
+                           ✨ New Product Opportunity
+                       </div>`
+                    : '';
+
+                const selectCheckbox = `
+                    <div class="select-checkbox absolute top-3 left-3 ${isInSelectMode ? 'block' : 'hidden'}">
+                        <input type="checkbox" data-id="${visit.id}" class="h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500" ${selectedVisitIds.has(visit.id) ? 'checked' : ''}>
+                    </div>
+                `;
+
+                card.innerHTML = `
+                    <div class="p-5 relative">
+                        ${opportunityBadge}
+                        ${selectCheckbox}
+                        <div class="mb-3 ${isInSelectMode ? 'ml-8' : ''}">
+                            <p class="text-sm text-gray-500">${visit.date}</p>
+                            <h2 class="text-2xl font-bold text-gray-800">${visit.companyName}</h2>
+                            <p class="text-md font-medium text-gray-600">${visit.companyLocation}</p>
+                        </div>
+
+                        <!-- Contact Info -->
+                        <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+                            <h4 class="text-sm font-semibold text-gray-700 mb-2">Contact</h4>
+                            <p class="text-lg text-blue-700 font-medium">${visit.contactPerson || 'N/A'}</p>
+                            <p class="text-sm text-gray-600">${visit.contactDesignation || 'N/A'}</p>
+                            <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
+                                ${visit.contactEmail ? `<span><i data-lucide="mail" class="inline-block h-4 w-4 -mt-1 mr-1 text-gray-500"></i>${visit.contactEmail}</span>` : ''}
+                                ${visit.contactPhone ? `<span><i data-lucide="phone" class="inline-block h-4 w-4 -mt-1 mr-1 text-gray-500"></i>${visit.contactPhone}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Card Footer with Buttons -->
+                    <div class="bg-gray-50 p-3 flex justify-end gap-2 border-t border-gray-200 no-print">
+                        <button class="view-btn text-sm text-gray-600 hover:text-blue-800 font-medium flex items-center gap-1" data-id="${visit.id}"><i data-lucide="eye" class="h-4 w-4"></i>View</button>
+                        <button class="edit-btn text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1" data-id="${visit.id}"><i data-lucide="edit-2" class="h-4 w-4"></i>Edit</button>
+                        <button class="delete-btn text-sm text-red-600 hover:text-red-800 font-medium flex items-center gap-1" data-id="${visit.id}"><i data-lucide="trash-2" class="h-4 w-4"></i>Delete</button>
+                    </div>
+                `;
+
+                visitList.appendChild(card);
+            });
+
+            addCardEventListeners();
+            loadIcons();
+        };
+
+        // --- EVENT LISTENERS ---
+
+        // Modal buttons
+        addVisitBtn.addEventListener('click', () => showModal('add'));
+        closeModalBtn.addEventListener('click', hideModal);
+        cancelModalBtn.addEventListener('click', hideModal);
+
+        // Card Clicks
+        const addCardEventListeners = () => {
+            // Card main click (for selection)
+            visitList.querySelectorAll('.visit-card').forEach(card => {
+                card.addEventListener('click', (e) => {
+                    if (!isInSelectMode) return; // Only select in select mode
+
+                    // Don't toggle if clicking a button
+                    if (e.target.closest('button')) return;
+
+                    const id = card.dataset.id;
+                    const checkbox = card.querySelector(`.select-checkbox input[data-id="${id}"]`);
+
+                    if (selectedVisitIds.has(id)) {
+                        selectedVisitIds.delete(id);
+                        card.classList.remove('card-selected');
+                        if (checkbox) checkbox.checked = false;
+                    } else {
+                        selectedVisitIds.add(id);
+                        card.classList.add('card-selected');
+                        if (checkbox) checkbox.checked = true;
+                    }
+                    updateBulkActionsBar();
+                });
+            });
+
+            // Delete buttons
+            visitList.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation(); // Prevent card selection
+                    const id = e.target.closest('button').dataset.id;
+                    if (await showDeleteConfirm('Are you sure you want to delete this visit? This action cannot be undone.')) {
+                        deleteVisit(id);
+                    }
+                });
+            });
+
+            // Edit buttons
+            visitList.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = e.target.closest('button').dataset.id;
+                    const visitToEdit = localVisitsCache.find(v => v.id === id);
+                    if (visitToEdit) showModal('edit', visitToEdit);
+                });
+            });
+
+            // View buttons
+            visitList.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = e.target.closest('button').dataset.id;
+                    const visitToView = localVisitsCache.find(v => v.id === id);
+                    if (visitToView) showModal('view', visitToView);
+                });
+            });
+        };
+
+        // Form submission
+        visitForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('visit-id').value;
+
+            const visitData = {
+                date: document.getElementById('visit-date').value,
+                companyName: document.getElementById('company-name').value,
+                companyLocation: document.getElementById('company-location').value,
+                contactPerson: document.getElementById('contact-person').value,
+                contactDesignation: document.getElementById('contact-designation').value,
+                contactEmail: document.getElementById('contact-email').value,
+                contactPhone: document.getElementById('contact-phone').value,
+                productsDiscussed: document.getElementById('products-discussed').value,
+                meetingSummary: document.getElementById('meeting-summary').value,
+                isNewOpportunity: document.getElementById('new-product-opportunity').checked,
+            };
+
+            if (id) await updateVisit(id, visitData);
+            else await addVisit(visitData);
+
+            hideModal();
+        });
+
+        // Export & Print
+        const exportToCSV = (data, filename) => {
+            if (data.length === 0) {
+                console.log("No data to export.");
+                return;
+            }
+            const headers = ["ID", "Visit Date", "Company Name", "Location", "Contact Person", "Designation", "Email", "Phone", "Products Discussed", "Meeting Summary", "New Opportunity"];
+            const rows = data.map(visit => [
+                visit.id, `"${visit.date}"`, `"${(visit.companyName || "").replace(/"/g, '""')}"`, `"${(visit.companyLocation || "").replace(/"/g, '""')}"`,
+                `"${(visit.contactPerson || "").replace(/"/g, '""')}"`, `"${(visit.contactDesignation || "").replace(/"/g, '""')}"`, `"${visit.contactEmail || ""}"`, `"${visit.contactPhone || ""}"`,
+                `"${(visit.productsDiscussed || "").replace(/"/g, '""')}"`, `"${(visit.meetingSummary || "").replace(/"/g, '""')}"`, visit.isNewOpportunity ? "Yes" : "No"
+            ].join(','));
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        exportCsvBtn.addEventListener('click', () => exportToCSV(localVisitsCache, 'company_visits_all.csv'));
+        printPdfBtn.addEventListener('click', () => window.print());
+
+        // --- SELECT MODE & BULK ACTIONS ---
+        toggleSelectBtn.addEventListener('click', () => {
+            isInSelectMode = !isInSelectMode;
+            if (isInSelectMode) {
+                toggleSelectText.textContent = 'Cancel';
+                toggleSelectBtn.classList.add('bg-blue-100', 'text-blue-700');
+            } else {
+                toggleSelectText.textContent = 'Select';
+                toggleSelectBtn.classList.remove('bg-blue-100', 'text-blue-700');
+                selectedVisitIds.clear();
+                updateBulkActionsBar();
+                // Remove all 'card-selected' classes
+                visitList.querySelectorAll('.card-selected').forEach(card => card.classList.remove('card-selected'));
+            }
+            // Toggle visibility of all checkboxes
+            visitList.querySelectorAll('.select-checkbox').forEach(cb => {
+                isInSelectMode ? cb.classList.remove('hidden') : cb.classList.add('hidden');
+                cb.querySelector('input').checked = false; // Uncheck all
+            });
+            // Adjust card padding
+            visitList.querySelectorAll('.mb-3').forEach(el => {
+                isInSelectMode ? el.classList.add('ml-8') : el.classList.remove('ml-8');
+            });
+        });
+
+        const updateBulkActionsBar = () => {
+            const count = selectedVisitIds.size;
+            if (count > 0) {
+                selectionCount.textContent = `${count} item${count > 1 ? 's' : ''} selected`;
+                bulkActionsBar.classList.remove('hidden');
+            } else {
+                bulkActionsBar.classList.add('hidden');
+            }
+        };
+
+        bulkDeleteBtn.addEventListener('click', async () => {
+            const count = selectedVisitIds.size;
+            if (count === 0) return;
+
+            if (await showDeleteConfirm(`Are you sure you want to delete ${count} selected visit${count > 1 ? 's' : ''}? This action cannot be undone.`)) {
+                await bulkDeleteVisits(Array.from(selectedVisitIds));
+                selectedVisitIds.clear();
+                updateBulkActionsBar();
+                if (isInSelectMode) toggleSelectBtn.click(); // Exit select mode
+            }
+        });
+
+        // --- LOCAL STORAGE CRUD OPERATIONS ---
+
+        // C - Create
+        const addVisit = async (visitData) => {
+            try {
+                const visits = LocalDB.getVisits();
+                const newVisit = {
+                    id: LocalDB.generateId(),
+                    ...visitData,
+                    created: new Date().toISOString()
+                };
+                visits.push(newVisit);
+                LocalDB.saveVisits(visits);
+                updateVisitDisplay();
+            } catch (error) {
+                console.error("Error adding visit: ", error);
+            }
+        };
+
+        // R - Read and Setup Display
+        const setupVisitListener = () => {
+            try {
+                updateVisitDisplay();
+                loadingState.classList.add('hidden');
+            } catch (error) {
+                console.error("Error loading visits: ", error);
+                loadingState.innerHTML = `<p class="text-red-600">Error loading data. Please refresh the page.</p>`;
+            }
+        };
+
+        // U - Update
+        const updateVisit = async (id, visitData) => {
+            try {
+                const visits = LocalDB.getVisits();
+                const index = visits.findIndex(v => v.id === id);
+                if (index !== -1) {
+                    visits[index] = {
+                        ...visits[index],
+                        ...visitData,
+                        updated: new Date().toISOString()
+                    };
+                    LocalDB.saveVisits(visits);
+                    updateVisitDisplay();
+                }
+            } catch (error) {
+                console.error("Error updating visit: ", error);
+            }
+        };
+
+        // D - Delete (Single)
+        const deleteVisit = async (id) => {
+            try {
+                const visits = LocalDB.getVisits();
+                const filteredVisits = visits.filter(v => v.id !== id);
+                LocalDB.saveVisits(filteredVisits);
+                updateVisitDisplay();
+            } catch (error) {
+                console.error("Error deleting visit: ", error);
+            }
+        };
+
+        // D - Delete (Bulk)
+        const bulkDeleteVisits = async (ids) => {
+            try {
+                const visits = LocalDB.getVisits();
+                const filteredVisits = visits.filter(v => !ids.includes(v.id));
+                LocalDB.saveVisits(filteredVisits);
+                updateVisitDisplay();
+            } catch (error) {
+                console.error("Error bulk deleting visits: ", error);
+            }
+        };
+
+        // Helper function to update the display
+        const updateVisitDisplay = () => {
+            localVisitsCache = LocalDB.getVisits();
+            localVisitsCache.sort((a, b) => new Date(b.date) - new Date(a.date));
+            renderVisits(localVisitsCache);
+            updateDashboard();
+        };
+
+        // --- APP INITIALIZATION ---
+        const initialize = async () => {
+            try {
+                // Hide user ID display since we're using local storage
+                userIdDisplay.classList.add('hidden');
+
+                // Initialize the app with local storage data
+                setupVisitListener();
+
+                // Update loading state
+                loadingState.innerHTML = `<p class="text-green-600">Ready to use offline!</p>`;
+                setTimeout(() => {
+                    loadingState.classList.add('hidden');
+                }, 1500);
+
+            } catch (error) {
+                console.error("Initialization Error:", error);
+                loadingState.innerHTML = `<p class="text-red-600">Error loading data. Please refresh the page.</p>`;
+            }
+
+            // Load icons on initial load
+            loadIcons();
+            // Set initial page
+            showPage('dashboard');
+        };
+
+        // Start the application
+        initialize();
+
+    </script>
+</body>
+
+</html>
